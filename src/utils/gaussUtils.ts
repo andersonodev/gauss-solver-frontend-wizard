@@ -31,9 +31,9 @@ export function gaussElimination(inputMatrix: number[][]): GaussResult {
     description: 'Matriz inicial do sistema'
   });
 
-  // Fase de eliminação
+  // Fase de eliminação com pivoteamento parcial
   for (let i = 0; i < n; i++) {
-    // Encontrar o pivô (maior elemento da coluna)
+    // Encontrar o pivô (maior elemento em valor absoluto da coluna i, nas linhas i até n-1)
     let maxRow = i;
     for (let k = i + 1; k < n; k++) {
       if (Math.abs(matrix[k][i]) > Math.abs(matrix[maxRow][i])) {
@@ -41,20 +41,24 @@ export function gaussElimination(inputMatrix: number[][]): GaussResult {
       }
     }
 
-    // Trocar linhas se necessário
+    // Trocar linhas se necessário (pivoteamento)
     if (maxRow !== i) {
       [matrix[i], matrix[maxRow]] = [matrix[maxRow], matrix[i]];
       steps.push({
         matrix: matrix.map(row => [...row]),
-        description: `Troca da linha ${i + 1} com a linha ${maxRow + 1} (pivotagem)`
+        description: `Pivoteamento: troca L${i + 1} ↔ L${maxRow + 1} (|${formatNumber(matrix[i][i])}| é o maior pivô)`
       });
     }
 
-    // Verificar se o pivô é zero
+    // Verificar se o pivô é zero (sistema singular)
     if (Math.abs(matrix[i][i]) < 1e-10) {
+      steps.push({
+        matrix: matrix.map(row => [...row]),
+        description: `Pivô nulo encontrado na posição (${i + 1}, ${i + 1}) - sistema sem solução única`
+      });
       return {
         steps,
-        result: null // Sistema sem solução única
+        result: null
       };
     }
 
@@ -63,21 +67,26 @@ export function gaussElimination(inputMatrix: number[][]): GaussResult {
       if (Math.abs(matrix[k][i]) > 1e-10) {
         const factor = matrix[k][i] / matrix[i][i];
         
+        // Aplicar a operação elementar: Lk = Lk - factor * Li
         for (let j = i; j < m; j++) {
           matrix[k][j] -= factor * matrix[i][j];
         }
         
         steps.push({
           matrix: matrix.map(row => [...row]),
-          description: `L${k + 1} = L${k + 1} - (${factor.toFixed(3)}) × L${i + 1}`
+          description: `L${k + 1} = L${k + 1} - (${formatNumber(factor)}) × L${i + 1}`
         });
       }
     }
   }
 
-  // Verificar se o sistema tem solução
+  // Verificar se chegamos a uma forma escalonada válida
   for (let i = 0; i < n; i++) {
     if (Math.abs(matrix[i][i]) < 1e-10) {
+      steps.push({
+        matrix: matrix.map(row => [...row]),
+        description: 'Sistema inconsistente ou com infinitas soluções'
+      });
       return {
         steps,
         result: null
@@ -85,29 +94,29 @@ export function gaussElimination(inputMatrix: number[][]): GaussResult {
     }
   }
 
-  // Fase de substituição regressiva
+  // Fase de substituição regressiva (back substitution)
   const solution = new Array(n).fill(0);
   
   for (let i = n - 1; i >= 0; i--) {
-    solution[i] = matrix[i][n];
+    solution[i] = matrix[i][n]; // Termo independente
     
+    // Subtrair os termos já conhecidos
     for (let j = i + 1; j < n; j++) {
       solution[i] -= matrix[i][j] * solution[j];
     }
     
+    // Dividir pelo coeficiente diagonal
     solution[i] /= matrix[i][i];
     
-    if (i > 0) {
-      steps.push({
-        matrix: matrix.map(row => [...row]),
-        description: `Calculando x${i + 1} = ${solution[i].toFixed(3)} (substituição regressiva)`
-      });
-    }
+    steps.push({
+      matrix: matrix.map(row => [...row]),
+      description: `x${i + 1} = ${formatNumber(solution[i])} (substituição regressiva)`
+    });
   }
 
   steps.push({
     matrix: matrix.map(row => [...row]),
-    description: 'Sistema em forma escalonada - solução encontrada!'
+    description: 'Solução final encontrada pelo método de Gauss com pivoteamento parcial!'
   });
 
   return {
